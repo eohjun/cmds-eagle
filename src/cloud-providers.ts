@@ -215,14 +215,14 @@ export class S3Provider implements CloudProvider {
 		return `${this.config.endpoint}/${this.config.bucket}/${key}`;
 	}
 
-	private async sha256(data: ArrayBuffer | Uint8Array): Promise<string> {
+	private async sha256(data: BufferSource): Promise<string> {
 		const hashBuffer = await crypto.subtle.digest('SHA-256', data);
 		return Array.from(new Uint8Array(hashBuffer))
 			.map(b => b.toString(16).padStart(2, '0'))
 			.join('');
 	}
 
-	private async hmac(key: ArrayBuffer, data: string): Promise<ArrayBuffer> {
+	private async hmac(key: BufferSource, data: string): Promise<ArrayBuffer> {
 		const cryptoKey = await crypto.subtle.importKey(
 			'raw',
 			key,
@@ -511,7 +511,7 @@ export class GoogleDriveProvider implements CloudProvider {
 
 		try {
 			const fileBuffer = await fs.readFile(filePath);
-			const base64Data = Buffer.from(fileBuffer).toString('base64');
+			const base64Data = fileBuffer.toString('base64');
 
 			const accessToken = await this.ensureValidToken();
 			const folderId = await this.ensureFolder(this.config.driveFolder);
@@ -868,18 +868,18 @@ export class GoogleDriveProvider implements CloudProvider {
 	}
 
 	private async makeFilePublic(fileId: string, accessToken: string): Promise<void> {
-		try {
-			await requestUrl({
-				url: `${GoogleDriveProvider.API_URL}/files/${fileId}/permissions`,
-				method: 'POST',
-				headers: {
-					'Authorization': `Bearer ${accessToken}`,
-					'Content-Type': 'application/json'
-				},
-				body: JSON.stringify({ role: 'reader', type: 'anyone' })
-			});
-		} catch (error) {
-			console.error('[cmds-eagle] Failed to make file public:', error);
+		const response = await requestUrl({
+			url: `${GoogleDriveProvider.API_URL}/files/${fileId}/permissions`,
+			method: 'POST',
+			headers: {
+				'Authorization': `Bearer ${accessToken}`,
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({ role: 'reader', type: 'anyone' }),
+			throw: false,
+		});
+		if (response.status < 200 || response.status >= 300) {
+			throw new Error(`Uploaded to Drive, but sharing failed (${response.status}). Check permissions before retrying.`);
 		}
 	}
 

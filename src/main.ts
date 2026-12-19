@@ -1528,8 +1528,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 		const tempFilePath = `${tempDirPath}/${filename}`;
 
 		const buffer = await file.arrayBuffer();
-		const uint8Array = new Uint8Array(buffer);
-		await adapter.writeBinary(tempFilePath, uint8Array);
+		await adapter.writeBinary(tempFilePath, buffer);
 
 		return this.getAbsolutePath(tempFilePath);
 	}
@@ -1802,7 +1801,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 		const content = await this.app.vault.read(activeFile);
 		const providerName = this.getActiveCloudProviderName();
 		
-		const imageMatches: { full: string; alt: string; url: string; filePath?: string }[] = [];
+		const imageMatches: { start: number; end: number; filePath: string }[] = [];
 		
 		const fileUrlRegex = /!\[([^\]]*)\]\((file:\/\/[^)]+)\)/gi;
 		let match;
@@ -1810,9 +1809,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 			const url = match[2];
 			const filePath = decodeURIComponent(url.replace('file://', ''));
 			imageMatches.push({
-				full: match[0],
-				alt: match[1],
-				url: url,
+				start: match.index + match[0].length - match[2].length - 1,
+				end: match.index + match[0].length - 1,
 				filePath: filePath,
 			});
 		}
@@ -1825,9 +1823,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 				const filePath = await this.api.getOriginalFilePath(item);
 				if (filePath) {
 					imageMatches.push({
-						full: match[0],
-						alt: match[1],
-						url: match[2],
+						start: match.index + match[0].length - match[2].length - 1,
+						end: match.index + match[0].length - 1,
 						filePath: filePath,
 					});
 				}
@@ -1839,9 +1836,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 			const relativePath = match[2];
 			const absolutePath = this.getAbsolutePath(relativePath);
 			imageMatches.push({
-				full: match[0],
-				alt: match[1],
-				url: relativePath,
+				start: match.index + match[0].length - match[2].length - 1,
+				end: match.index + match[0].length - 1,
 				filePath: absolutePath,
 			});
 		}
@@ -1853,35 +1849,43 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 
 		new Notice(`Found ${imageMatches.length} images. Uploading to ${providerName}...`);
 
-		let uploaded = 0;
-		let newContent = content;
-
-		for (const img of imageMatches) {
-			if (!img.filePath) continue;
-			
-			if (img.url.startsWith('http://') || img.url.startsWith('https://')) {
-				if (!img.url.includes('localhost')) continue;
-			}
-			
-			const filename = img.filePath.split('/').pop() || 'image';
-			const ext = getExtFromFilename(filename);
-			const mimeType = getMimeType(ext);
-
+		// Upload each path at most once, even if an ambiguous failure occurs.
+		const urls = new Map<string, string>();
+		for (const { filePath } of imageMatches) {
+			if (urls.has(filePath)) continue;
+			urls.set(filePath, '');
+			const filename = filePath.split('/').pop() || 'image';
 			try {
-				const result = await provider.upload(img.filePath, filename, mimeType);
-				if (result.success && result.publicUrl) {
-					newContent = newContent.replace(img.url, result.publicUrl);
-					uploaded++;
-				}
+				const result = await provider.upload(filePath, filename, getMimeType(getExtFromFilename(filename)));
+				if (result.success && result.publicUrl) urls.set(filePath, result.publicUrl);
+				else console.error('Cloud upload failed:', result.error);
 			} catch (error) {
 				console.error(`Failed to upload ${filename}:`, error);
 			}
 		}
 
-		if (newContent !== content) {
-			await this.app.vault.modify(activeFile, newContent);
+		const chunks: string[] = [];
+		let offset = 0;
+		let linked = 0;
+		for (const { start, end, filePath } of imageMatches.sort((a, b) => a.start - b.start)) {
+			const url = urls.get(filePath);
+			if (!url || start < offset) continue;
+			chunks.push(content.slice(offset, start), url);
+			offset = end;
+			linked++;
 		}
-
-		new Notice(`Uploaded ${uploaded}/${imageMatches.length} images to ${providerName}`);
+		if (linked) {
+			chunks.push(content.slice(offset));
+			let changed = false;
+			await this.app.vault.process(activeFile, current => {
+				changed = current !== content;
+				return changed ? current : chunks.join('');
+			});
+			if (changed) {
+				new Notice('Note changed during upload. Cloud files may exist, but no links were replaced.');
+				return;
+			}
+		}
+		new Notice(`Updated ${linked}/${imageMatches.length} image links using ${providerName}`);
 	}
 }

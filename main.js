@@ -179,20 +179,13 @@ var EagleApiService = class {
   async listItems(options) {
     var _a, _b, _c;
     const params = new URLSearchParams();
-    if (options == null ? void 0 : options.keyword)
-      params.append("keyword", options.keyword);
-    if ((_a = options == null ? void 0 : options.tags) == null ? void 0 : _a.length)
-      params.append("tags", options.tags.join(","));
-    if ((_b = options == null ? void 0 : options.folders) == null ? void 0 : _b.length)
-      params.append("folders", options.folders.join(","));
-    if (options == null ? void 0 : options.ext)
-      params.append("ext", options.ext);
-    if (options == null ? void 0 : options.limit)
-      params.append("limit", options.limit.toString());
-    if (options == null ? void 0 : options.offset)
-      params.append("offset", options.offset.toString());
-    if (options == null ? void 0 : options.orderBy)
-      params.append("orderBy", options.orderBy);
+    if (options == null ? void 0 : options.keyword) params.append("keyword", options.keyword);
+    if ((_a = options == null ? void 0 : options.tags) == null ? void 0 : _a.length) params.append("tags", options.tags.join(","));
+    if ((_b = options == null ? void 0 : options.folders) == null ? void 0 : _b.length) params.append("folders", options.folders.join(","));
+    if (options == null ? void 0 : options.ext) params.append("ext", options.ext);
+    if (options == null ? void 0 : options.limit) params.append("limit", options.limit.toString());
+    if (options == null ? void 0 : options.offset) params.append("offset", options.offset.toString());
+    if (options == null ? void 0 : options.orderBy) params.append("orderBy", options.orderBy);
     const queryString = params.toString();
     const endpoint = queryString ? `/api/item/list?${queryString}` : "/api/item/list";
     const response = await this.get(endpoint);
@@ -293,8 +286,7 @@ var EagleApiService = class {
   async getLibraryName() {
     var _a;
     const path = await this.getLibraryPath();
-    if (!path)
-      return null;
+    if (!path) return null;
     const match = path.match(/([^/]+)\.library\/?$/i);
     if (match) {
       return match[1];
@@ -531,8 +523,7 @@ var EagleSearchModal = class extends import_obsidian2.FuzzySuggestModal {
   }
   buildFilterUI() {
     const promptEl = this.modalEl.querySelector(".prompt");
-    if (!promptEl)
-      return;
+    if (!promptEl) return;
     this.filterContainer = createDiv({ cls: "cmdspace-eagle-filters" });
     promptEl.insertBefore(this.filterContainer, promptEl.firstChild);
     const headerRow = this.filterContainer.createDiv({ cls: "cmdspace-eagle-filter-header" });
@@ -638,8 +629,7 @@ var EagleSearchModal = class extends import_obsidian2.FuzzySuggestModal {
     });
   }
   async loadItems() {
-    if (this.isLoading)
-      return;
+    if (this.isLoading) return;
     this.isLoading = true;
     try {
       const connected = await this.api.isConnected();
@@ -754,8 +744,7 @@ var EagleSearchModal = class extends import_obsidian2.FuzzySuggestModal {
     try {
       while (decodedPath.includes("%")) {
         const decoded = decodeURIComponent(decodedPath);
-        if (decoded === decodedPath)
-          break;
+        if (decoded === decodedPath) break;
         decodedPath = decoded;
       }
     } catch (e) {
@@ -821,12 +810,10 @@ var EagleSearchModal = class extends import_obsidian2.FuzzySuggestModal {
     const platform = process.platform;
     if (platform === "darwin") {
       const match = vaultPath.match(/^\/Users\/([^/]+)/);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     } else if (platform === "win32") {
       const match = vaultPath.match(/^[A-Za-z]:[/\\]Users[/\\]([^/\\]+)/i);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     }
     return "";
   }
@@ -865,10 +852,8 @@ var EagleSearchModal = class extends import_obsidian2.FuzzySuggestModal {
     return normalized;
   }
   formatFileSize(bytes) {
-    if (bytes < 1024)
-      return `${bytes} B`;
-    if (bytes < 1024 * 1024)
-      return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 };
@@ -1026,7 +1011,7 @@ var S3Provider = class {
     try {
       const fileBuffer = await import_fs2.promises.readFile(filePath);
       const key = `eagle/${Date.now()}-${filename}`;
-      const date = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+      const date = (/* @__PURE__ */ new Date()).toISOString().replace(/[:-]|\.\d{3}/g, "");
       const dateStamp = date.slice(0, 8);
       const host = new URL(this.config.endpoint).host;
       const canonicalUri = `/${this.config.bucket}/${key}`;
@@ -1309,7 +1294,7 @@ var CustomProvider = class {
     return key;
   }
 };
-var _GoogleDriveProvider = class {
+var _GoogleDriveProvider = class _GoogleDriveProvider {
   constructor(config, onConfigUpdate) {
     this.config = config;
     this.onConfigUpdate = onConfigUpdate;
@@ -1323,7 +1308,7 @@ var _GoogleDriveProvider = class {
     }
     try {
       const fileBuffer = await import_fs2.promises.readFile(filePath);
-      const base64Data = Buffer.from(fileBuffer).toString("base64");
+      const base64Data = fileBuffer.toString("base64");
       const accessToken = await this.ensureValidToken();
       const folderId = await this.ensureFolder(this.config.driveFolder);
       const timestampedFilename = this.makeUniqueFilename(filename);
@@ -1375,8 +1360,7 @@ Content-Transfer-Encoding: base64\r
     }
   }
   async testConnection() {
-    if (!this.config.accessToken)
-      return false;
+    if (!this.config.accessToken) return false;
     try {
       const accessToken = await this.ensureValidToken();
       const response = await (0, import_obsidian3.requestUrl)({
@@ -1391,8 +1375,7 @@ Content-Transfer-Encoding: base64\r
   }
   async testConnectionWithEmail() {
     var _a, _b;
-    if (!this.config.accessToken)
-      return { connected: false };
+    if (!this.config.accessToken) return { connected: false };
     try {
       const accessToken = await this.ensureValidToken();
       const response = await (0, import_obsidian3.requestUrl)({
@@ -1435,8 +1418,7 @@ Content-Transfer-Encoding: base64\r
         this.server = http.createServer(async (req, res) => {
           try {
             const parsedUrl = url.parse(req.url || "", true);
-            if (parsedUrl.pathname !== "/callback")
-              return;
+            if (parsedUrl.pathname !== "/callback") return;
             const code = parsedUrl.query.code;
             const oauthError = parsedUrl.query.error;
             if (oauthError) {
@@ -1627,18 +1609,18 @@ Content-Transfer-Encoding: base64\r
     return response.json.id;
   }
   async makeFilePublic(fileId, accessToken) {
-    try {
-      await (0, import_obsidian3.requestUrl)({
-        url: `${_GoogleDriveProvider.API_URL}/files/${fileId}/permissions`,
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ role: "reader", type: "anyone" })
-      });
-    } catch (error) {
-      console.error("[cmds-eagle] Failed to make file public:", error);
+    const response = await (0, import_obsidian3.requestUrl)({
+      url: `${_GoogleDriveProvider.API_URL}/files/${fileId}/permissions`,
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ role: "reader", type: "anyone" }),
+      throw: false
+    });
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`Uploaded to Drive, but sharing failed (${response.status}). Check permissions before retrying.`);
     }
   }
   // ── PKCE helpers ────────────────────────────────────
@@ -1664,7 +1646,7 @@ Content-Transfer-Encoding: base64\r
     const dot = filename.lastIndexOf(".");
     const name = dot > 0 ? filename.slice(0, dot) : filename;
     const ext = dot > 0 ? filename.slice(dot) : "";
-    const now = new Date();
+    const now = /* @__PURE__ */ new Date();
     const ts = now.getFullYear().toString() + (now.getMonth() + 1).toString().padStart(2, "0") + now.getDate().toString().padStart(2, "0") + now.getHours().toString().padStart(2, "0") + now.getMinutes().toString().padStart(2, "0") + now.getSeconds().toString().padStart(2, "0");
     return `${name}_${ts}${ext}`;
   }
@@ -1689,15 +1671,15 @@ Content-Transfer-Encoding: base64\r
 </head><body><div class="c"><div style="font-size:64px">\u274C</div><h1>Failed</h1><div class="e">${error || "Unknown error"}</div><p>Please try again in Obsidian.</p></div></body></html>`;
   }
 };
-var GoogleDriveProvider = _GoogleDriveProvider;
-GoogleDriveProvider.AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-GoogleDriveProvider.TOKEN_URL = "https://oauth2.googleapis.com/token";
-GoogleDriveProvider.API_URL = "https://www.googleapis.com/drive/v3";
-GoogleDriveProvider.UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3";
-GoogleDriveProvider.SCOPES = [
+_GoogleDriveProvider.AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+_GoogleDriveProvider.TOKEN_URL = "https://oauth2.googleapis.com/token";
+_GoogleDriveProvider.API_URL = "https://www.googleapis.com/drive/v3";
+_GoogleDriveProvider.UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3";
+_GoogleDriveProvider.SCOPES = [
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email"
 ];
+var GoogleDriveProvider = _GoogleDriveProvider;
 function createCloudProvider(config) {
   switch (config.type) {
     case "r2":
@@ -2247,12 +2229,10 @@ var CMDSPACEEagleSettingTab = class extends import_obsidian4.PluginSettingTab {
     const platform = process.platform;
     if (platform === "darwin") {
       const match = vaultPath.match(/^\/Users\/([^/]+)/);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     } else if (platform === "win32") {
       const match = vaultPath.match(/^[A-Za-z]:[/\\]Users[/\\]([^/\\]+)/i);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     }
     return "unknown";
   }
@@ -2529,8 +2509,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     let updated = 0;
     for (const id of eagleLinks) {
       const success = await this.api.updateItem(id, { tags });
-      if (success)
-        updated++;
+      if (success) updated++;
     }
     new import_obsidian5.Notice(`Synced tags to ${updated}/${eagleLinks.length} Eagle items`);
   }
@@ -2575,7 +2554,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       new import_obsidian5.Notice("Eagle is not running");
       return;
     }
-    const name = `Captured from Obsidian - ${new Date().toISOString()}`;
+    const name = `Captured from Obsidian - ${(/* @__PURE__ */ new Date()).toISOString()}`;
     const success = await this.api.addFromUrl({
       url: clipboardText,
       name,
@@ -2769,11 +2748,9 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   }
   tryConvertImagePath(img) {
     const src = img.getAttribute("src");
-    if (!src)
-      return;
+    if (!src) return;
     const alreadyConverted = img.getAttribute("data-original-src");
-    if (alreadyConverted)
-      return;
+    if (alreadyConverted) return;
     console.log(`[CMDS Eagle] Checking image src: ${src}`);
     let extractedPath = null;
     if (src.startsWith("file://")) {
@@ -2794,8 +2771,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     }
     const isDifferent = this.isPathFromDifferentPlatform(extractedPath);
     console.log(`[CMDS Eagle] Is from different platform: ${isDifferent}`);
-    if (!isDifferent)
-      return;
+    if (!isDifferent) return;
     const convertedPath = this.convertPathForCurrentPlatform(extractedPath);
     if (convertedPath !== extractedPath) {
       const newSrc = this.pathToFileUrl(convertedPath);
@@ -2846,10 +2822,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     });
   }
   processFileUrls(el) {
-    if (!this.settings.enableCrossPlatform)
-      return;
-    if (this.settings.crossPlatformConversionMode !== "render-only")
-      return;
+    if (!this.settings.enableCrossPlatform) return;
+    if (this.settings.crossPlatformConversionMode !== "render-only") return;
     const images = el.querySelectorAll("img");
     images.forEach((img) => {
       this.convertImageSrcForRendering(img);
@@ -2857,10 +2831,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   }
   convertImageSrcForRendering(img) {
     const src = img.getAttribute("src");
-    if (!src)
-      return;
-    if (img.getAttribute("data-xplatform-converted"))
-      return;
+    if (!src) return;
+    if (img.getAttribute("data-xplatform-converted")) return;
     let extractedPath = null;
     if (src.startsWith("app://")) {
       const appMatch = src.match(/^app:\/\/[^/]+\/(.+)$/);
@@ -2870,13 +2842,11 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     } else if (src.startsWith("file://")) {
       extractedPath = this.fullyDecodeUri(src.replace(/^file:\/\/\/?/, ""));
     }
-    if (!extractedPath)
-      return;
+    if (!extractedPath) return;
     if (extractedPath.startsWith("Users/") && !extractedPath.startsWith("/")) {
       extractedPath = "/" + extractedPath;
     }
-    if (!this.isPathFromDifferentPlatform(extractedPath))
-      return;
+    if (!this.isPathFromDifferentPlatform(extractedPath)) return;
     const convertedPath = this.convertPathForCurrentPlatform(extractedPath);
     if (convertedPath !== extractedPath) {
       const newSrc = this.pathToFileUrl(convertedPath);
@@ -2890,8 +2860,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     try {
       while (decoded.includes("%")) {
         const next = decodeURIComponent(decoded);
-        if (next === decoded)
-          break;
+        if (next === decoded) break;
         decoded = next;
       }
     } catch (e) {
@@ -2910,16 +2879,13 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     return normalized;
   }
   formatFileSize(bytes) {
-    if (bytes < 1024)
-      return `${bytes} B`;
-    if (bytes < 1024 * 1024)
-      return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
   async handlePaste(evt, editor) {
     const clipboardData = evt.clipboardData;
-    if (!clipboardData)
-      return;
+    if (!clipboardData) return;
     const text = clipboardData.getData("text/plain").trim();
     if (isEagleLocalhostUrl(text)) {
       evt.preventDefault();
@@ -2932,8 +2898,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       return;
     }
     const { files } = clipboardData;
-    if (!files || !this.allFilesAreImages(files))
-      return;
+    if (!files || !this.allFilesAreImages(files)) return;
     if (this.settings.imagePasteBehavior === "local") {
       return;
     }
@@ -2975,8 +2940,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   }
   async handleDrop(evt, editor) {
     const { files } = evt.dataTransfer || { files: null };
-    if (!files || !this.allFilesAreImages(files))
-      return;
+    if (!files || !this.allFilesAreImages(files)) return;
     if (this.settings.imagePasteBehavior === "local") {
       return;
     }
@@ -3146,8 +3110,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   replaceTextInDocument(editor, searchText, replaceText) {
     const content = editor.getValue();
     const index = content.indexOf(searchText);
-    if (index === -1)
-      return;
+    if (index === -1) return;
     const startPos = editor.offsetToPos(index);
     const endPos = editor.offsetToPos(index + searchText.length);
     editor.replaceRange(replaceText, startPos, endPos);
@@ -3248,13 +3211,11 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
         filteredRefs.push({ notePath: ref.notePath, positions: filteredPositions });
       }
     }
-    if (filteredRefs.length === 0)
-      return;
+    if (filteredRefs.length === 0) return;
     const totalCount = filteredRefs.reduce((sum, ref) => sum + ref.positions.length, 0);
     const fileCount = filteredRefs.length;
     const shouldReplace = await this.confirmReplaceReferences(totalCount, fileCount, originalFile.name);
-    if (!shouldReplace)
-      return;
+    if (!shouldReplace) return;
     await this.replaceAllReferences(filteredRefs, originalFile, newUrl);
     new import_obsidian5.Notice(`Replaced ${totalCount} references in ${fileCount} files`);
   }
@@ -3263,8 +3224,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     const allFiles = this.app.vault.getMarkdownFiles();
     for (const file of allFiles) {
       const cache = this.app.metadataCache.getFileCache(file);
-      if (!(cache == null ? void 0 : cache.embeds))
-        continue;
+      if (!(cache == null ? void 0 : cache.embeds)) continue;
       const positions = [];
       for (const embed of cache.embeds) {
         const linkedFile = this.app.metadataCache.getFirstLinkpathDest(embed.link, file.path);
@@ -3300,12 +3260,10 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   async replaceAllReferences(references, originalFile, newUrl) {
     for (const ref of references) {
       const file = this.app.vault.getAbstractFileByPath(ref.notePath);
-      if (!(file instanceof import_obsidian5.TFile))
-        continue;
+      if (!(file instanceof import_obsidian5.TFile)) continue;
       let content = await this.app.vault.read(file);
       const sortedPositions = [...ref.positions].sort((a, b) => {
-        if (a.line !== b.line)
-          return b.line - a.line;
+        if (a.line !== b.line) return b.line - a.line;
         return b.ch - a.ch;
       });
       for (const pos of sortedPositions) {
@@ -3362,8 +3320,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   }
   async getEagleItemFilePath(itemId, name, ext) {
     const thumbnailPath = await this.api.getThumbnailPath(itemId);
-    if (!thumbnailPath)
-      return null;
+    if (!thumbnailPath) return null;
     const decodedPath = this.safeDecodeUri(thumbnailPath);
     const folderPath = decodedPath.substring(0, decodedPath.lastIndexOf("/"));
     const originalFileName = `${name}.${ext}`;
@@ -3381,8 +3338,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     try {
       while (decodedPath.includes("%")) {
         const decoded = decodeURIComponent(decodedPath);
-        if (decoded === decodedPath)
-          break;
+        if (decoded === decodedPath) break;
         decodedPath = decoded;
       }
     } catch (e) {
@@ -3405,12 +3361,10 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     const vaultPath = this.getVaultPath();
     if (platform === "darwin") {
       const match = vaultPath.match(/^\/Users\/([^/]+)/);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     } else if (platform === "win32") {
       const match = vaultPath.match(/^[A-Za-z]:[/\\]Users[/\\]([^/\\]+)/i);
-      if (match)
-        return match[1];
+      if (match) return match[1];
     }
     return "";
   }
@@ -3502,8 +3456,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     const filename = `${timestamp}-${file.name}`;
     const tempFilePath = `${tempDirPath}/${filename}`;
     const buffer = await file.arrayBuffer();
-    const uint8Array = new Uint8Array(buffer);
-    await adapter.writeBinary(tempFilePath, uint8Array);
+    await adapter.writeBinary(tempFilePath, buffer);
     return this.getAbsolutePath(tempFilePath);
   }
   getVaultPath() {
@@ -3525,8 +3478,7 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
   allFilesAreImages(files) {
-    if (!files || files.length === 0)
-      return false;
+    if (!files || files.length === 0) return false;
     const imageTypes = [
       "image/jpeg",
       "image/jpg",
@@ -3630,12 +3582,9 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       console.log(`[CMDS Eagle] Found ${images.length} images in container`);
       images.forEach((img) => {
         const src = img.getAttribute("src");
-        if (!src)
-          return;
-        if (processedSrcs.has(src))
-          return;
-        if (img.getAttribute("data-xplatform-converted"))
-          return;
+        if (!src) return;
+        if (processedSrcs.has(src)) return;
+        if (img.getAttribute("data-xplatform-converted")) return;
         console.log(`[CMDS Eagle] Processing image src: ${src.substring(0, 80)}`);
         let extractedPath = null;
         if (src.startsWith("app://")) {
@@ -3679,17 +3628,14 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
   }
   async autoConvertRenderOnlyOnFileOpen() {
     const view = this.app.workspace.getActiveViewOfType(import_obsidian5.MarkdownView);
-    if (!view)
-      return;
+    if (!view) return;
     const contentEl = view.contentEl;
     const images = contentEl.querySelectorAll("img");
     let convertedCount = 0;
     images.forEach((img) => {
       const src = img.getAttribute("src");
-      if (!src)
-        return;
-      if (img.getAttribute("data-xplatform-converted"))
-        return;
+      if (!src) return;
+      if (img.getAttribute("data-xplatform-converted")) return;
       let extractedPath = null;
       if (src.startsWith("app://")) {
         const appMatch = src.match(/^app:\/\/[^/]+\/(.+)$/);
@@ -3699,13 +3645,11 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       } else if (src.startsWith("file://")) {
         extractedPath = this.fullyDecodeUri(src.replace(/^file:\/\/\/?/, ""));
       }
-      if (!extractedPath)
-        return;
+      if (!extractedPath) return;
       if (extractedPath.startsWith("Users/") && !extractedPath.startsWith("/")) {
         extractedPath = "/" + extractedPath;
       }
-      if (!this.isPathFromDifferentPlatform(extractedPath))
-        return;
+      if (!this.isPathFromDifferentPlatform(extractedPath)) return;
       const convertedPath = this.convertPathForCurrentPlatform(extractedPath);
       if (convertedPath !== extractedPath) {
         const newSrc = this.pathToFileUrl(convertedPath);
@@ -3739,9 +3683,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       const url2 = match[2];
       const filePath = decodeURIComponent(url2.replace("file://", ""));
       imageMatches.push({
-        full: match[0],
-        alt: match[1],
-        url: url2,
+        start: match.index + match[0].length - match[2].length - 1,
+        end: match.index + match[0].length - 1,
         filePath
       });
     }
@@ -3753,9 +3696,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
         const filePath = await this.api.getOriginalFilePath(item);
         if (filePath) {
           imageMatches.push({
-            full: match[0],
-            alt: match[1],
-            url: match[2],
+            start: match.index + match[0].length - match[2].length - 1,
+            end: match.index + match[0].length - 1,
             filePath
           });
         }
@@ -3766,9 +3708,8 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       const relativePath = match[2];
       const absolutePath = this.getAbsolutePath(relativePath);
       imageMatches.push({
-        full: match[0],
-        alt: match[1],
-        url: relativePath,
+        start: match.index + match[0].length - match[2].length - 1,
+        end: match.index + match[0].length - 1,
         filePath: absolutePath
       });
     }
@@ -3777,31 +3718,41 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
       return;
     }
     new import_obsidian5.Notice(`Found ${imageMatches.length} images. Uploading to ${providerName}...`);
-    let uploaded = 0;
-    let newContent = content;
-    for (const img of imageMatches) {
-      if (!img.filePath)
-        continue;
-      if (img.url.startsWith("http://") || img.url.startsWith("https://")) {
-        if (!img.url.includes("localhost"))
-          continue;
-      }
-      const filename = img.filePath.split("/").pop() || "image";
-      const ext = getExtFromFilename(filename);
-      const mimeType = getMimeType2(ext);
+    const urls = /* @__PURE__ */ new Map();
+    for (const { filePath } of imageMatches) {
+      if (urls.has(filePath)) continue;
+      urls.set(filePath, "");
+      const filename = filePath.split("/").pop() || "image";
       try {
-        const result = await provider.upload(img.filePath, filename, mimeType);
-        if (result.success && result.publicUrl) {
-          newContent = newContent.replace(img.url, result.publicUrl);
-          uploaded++;
-        }
+        const result = await provider.upload(filePath, filename, getMimeType2(getExtFromFilename(filename)));
+        if (result.success && result.publicUrl) urls.set(filePath, result.publicUrl);
+        else console.error("Cloud upload failed:", result.error);
       } catch (error) {
         console.error(`Failed to upload ${filename}:`, error);
       }
     }
-    if (newContent !== content) {
-      await this.app.vault.modify(activeFile, newContent);
+    const chunks = [];
+    let offset = 0;
+    let linked = 0;
+    for (const { start, end, filePath } of imageMatches.sort((a, b) => a.start - b.start)) {
+      const url2 = urls.get(filePath);
+      if (!url2 || start < offset) continue;
+      chunks.push(content.slice(offset, start), url2);
+      offset = end;
+      linked++;
     }
-    new import_obsidian5.Notice(`Uploaded ${uploaded}/${imageMatches.length} images to ${providerName}`);
+    if (linked) {
+      chunks.push(content.slice(offset));
+      let changed = false;
+      await this.app.vault.process(activeFile, (current) => {
+        changed = current !== content;
+        return changed ? current : chunks.join("");
+      });
+      if (changed) {
+        new import_obsidian5.Notice("Note changed during upload. Cloud files may exist, but no links were replaced.");
+        return;
+      }
+    }
+    new import_obsidian5.Notice(`Updated ${linked}/${imageMatches.length} image links using ${providerName}`);
   }
 };

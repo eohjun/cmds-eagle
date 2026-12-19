@@ -283,7 +283,7 @@ export class EagleApiService {
 				return { success: false, error: 'Could not get file path from Eagle' };
 			}
 
-			let fileBuffer: Buffer;
+			let fileBuffer: Buffer<ArrayBuffer>;
 			try {
 				fileBuffer = await fs.readFile(filePath);
 			} catch (fsError) {
