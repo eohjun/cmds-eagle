@@ -803,10 +803,9 @@ export class GoogleDriveProvider implements CloudProvider {
 			GoogleDriveProvider.folders.set(this.config, cache);
 		}
 		let parentId = 'root';
-		let path = '';
 		for (const name of folderPath.split('/').filter(Boolean)) {
-			path += '/' + name;
 			const parent = parentId;
+			const path = parent + '/' + name;
 			let folder = cache.paths.get(path);
 			if (!folder) {
 				folder = this.findFolder(name, parent).then(id => id ?? this.createFolder(name, parent));
@@ -814,9 +813,9 @@ export class GoogleDriveProvider implements CloudProvider {
 			}
 			try {
 				parentId = await folder;
-			} catch (error) {
+			} finally {
+				// Drive folders can move or disappear between uploads. Share only in-flight work.
 				if (cache.paths.get(path) === folder) cache.paths.delete(path);
-				throw error;
 			}
 		}
 		return parentId;

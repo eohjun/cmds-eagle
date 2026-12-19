@@ -1551,10 +1551,9 @@ Content-Transfer-Encoding: base64\r
       _GoogleDriveProvider.folders.set(this.config, cache);
     }
     let parentId = "root";
-    let path = "";
     for (const name of folderPath.split("/").filter(Boolean)) {
-      path += "/" + name;
       const parent = parentId;
+      const path = parent + "/" + name;
       let folder = cache.paths.get(path);
       if (!folder) {
         folder = this.findFolder(name, parent).then((id) => id != null ? id : this.createFolder(name, parent));
@@ -1562,9 +1561,8 @@ Content-Transfer-Encoding: base64\r
       }
       try {
         parentId = await folder;
-      } catch (error) {
+      } finally {
         if (cache.paths.get(path) === folder) cache.paths.delete(path);
-        throw error;
       }
     }
     return parentId;

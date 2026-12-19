@@ -68,6 +68,28 @@ obsidian.requestUrl = async req => {
 };
 assert.deepEqual(await Promise.all([resolve(), resolve()]), ['folder', 'folder']);
 assert.deepEqual([searches, creates], [2, 1]);
+// The folder was deleted outside the plugin. Concurrent lookups must
+// create one replacement, then an independent upload must recheck Drive.
+const methods = [];
+obsidian.requestUrl = async req => {
+    methods.push(req.method);
+    return req.method === 'GET' ? ok({ files: [] }) : ok({ id: 'replacement' });
+};
+assert.deepEqual(await Promise.all([resolve(), resolve()]), ['replacement', 'replacement']);
+assert.deepEqual(methods, ['GET', 'POST']);
+
+const requests = [];
+obsidian.requestUrl = async req => {
+    requests.push(req);
+    if (req.method === 'GET') return ok({ files: [{ id: 'current' }] });
+    return ok({ id: 'file' });
+};
+const upload = await drive.getActiveCloudProvider().upload('manifest.json', 'fixture.json', 'application/json');
+assert.equal(upload.success, true, upload.error);
+assert.deepEqual(requests.map(req => req.method), ['GET', 'POST', 'POST']);
+assert.match(requests[1].url, /uploadType=multipart/);
+assert.ok(requests[1].body.includes('"parents":["current"]'));
+
 config.refreshToken = 'two';
 obsidian.requestUrl = async req => {
     assert.equal(req.method, 'GET');

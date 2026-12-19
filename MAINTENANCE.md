@@ -41,8 +41,11 @@ Only one publisher should upload assets for the tag.
 
 The upload-all command now locks before the first read and releases on
 failure or completion. Drive providers sharing one configuration coalesce
-folder requests per path. Reconnecting with a different refresh token
-starts a new cache. [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
+only in-flight searches and creates for the same parent ID and folder name.
+Success and failure both remove the pending entry. Each later upload
+rechecks Drive so a moved or deleted folder cannot leave a stale ID.
+Reconnecting with a different refresh token isolates pending requests. [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
 can return empty intermediate pages. Never create after a failed,
 malformed or incomplete lookup. Offline cases exercise concurrent
-commands, account changes, pagination and retry after rejection.
+commands, account changes, pagination, retry after rejection and external
+deletion. The mock multipart upload checks the current parent ID.
