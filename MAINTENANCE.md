@@ -36,3 +36,13 @@ The tag workflow checks the tag with or without a leading v, rebuilds
 without the tracked bundle present and compares bytes before publishing.
 Local negative controls rejected an incorrect tag and a stale bundle.
 Only one publisher should upload assets for the tag.
+
+## Upload concurrency review
+
+The upload-all command now locks before the first read and releases on
+failure or completion. Drive providers sharing one configuration coalesce
+folder requests per path. Reconnecting with a different refresh token
+starts a new cache. [Drive files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
+can return empty intermediate pages. Never create after a failed,
+malformed or incomplete lookup. Offline cases exercise concurrent
+commands, account changes, pagination and retry after rejection.

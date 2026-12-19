@@ -30,10 +30,47 @@ plugin.getActiveCloudProvider = () => ({
         return { success: !path.endsWith('bad.png'), publicUrl: 'https://example.org/$&' + path };
     },
 });
-await plugin.uploadAllImagesToCloud();
+await Promise.all([plugin.uploadAllImagesToCloud(), plugin.uploadAllImagesToCloud()]);
 assert.deepEqual(calls, ['/x.jpg', '/vault/a.png', '/vault/bad.png']);
 assert.equal(note, 'a.png ![a](https://example.org/$&/vault/a.png) ![b](https://example.org/$&/vault/a.png) ![c](https://example.org/$&/x.jpg) ![d](bad.png) ![e](bad.png)');
 note = initial + ' edited';
-await plugin.uploadAllImagesToCloud();
+await Promise.all([plugin.uploadAllImagesToCloud(), plugin.uploadAllImagesToCloud()]);
 assert.equal(note, initial + ' edited');
 assert.match(notices.at(-1), /Note changed/);
+plugin.app.vault.read = async () => { throw new Error('read failed'); };
+await assert.rejects(plugin.uploadAllImagesToCloud(), /read failed/);
+assert.equal(plugin.uploadingAll, false);
+
+const drive = new mod.exports.default();
+const config = { enabled: true, accessToken: 'test', refreshToken: 'one', driveFolder: 'Album' };
+drive.settings = { activeCloudProvider: 'googledrive', cloudProviders: { googledrive: config } };
+const resolve = () => drive.getActiveCloudProvider().ensureFolder('Album');
+const ok = json => ({ status: 200, json });
+for (const result of [new Error('offline'), { status: 403, json: { files: [] } }, ok({}), ok({ files: [{}] }),
+    ok({ files: [], incompleteSearch: true }), ok({ files: [], nextPageToken: 'repeat' })]) {
+    const methods = [];
+    obsidian.requestUrl = async req => {
+        methods.push(req.method);
+        if (result instanceof Error) throw result;
+        return result;
+    };
+    await assert.rejects(resolve());
+    assert.deepEqual(methods, result.json?.nextPageToken ? ['GET', 'GET'] : ['GET']);
+}
+let searches = 0, creates = 0;
+obsidian.requestUrl = async req => {
+    if (req.method === 'GET') {
+        searches++;
+        return ok(req.url.includes('pageToken=next') ? { files: [] } : { files: [], nextPageToken: 'next' });
+    }
+    creates++;
+    return ok({ id: 'folder' });
+};
+assert.deepEqual(await Promise.all([resolve(), resolve()]), ['folder', 'folder']);
+assert.deepEqual([searches, creates], [2, 1]);
+config.refreshToken = 'two';
+obsidian.requestUrl = async req => {
+    assert.equal(req.method, 'GET');
+    return ok({ files: [{ id: 'other' }] });
+};
+assert.equal(await resolve(), 'other');

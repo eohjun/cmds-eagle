@@ -1300,7 +1300,6 @@ var _GoogleDriveProvider = class _GoogleDriveProvider {
     this.onConfigUpdate = onConfigUpdate;
     this.server = null;
     this.timeoutId = null;
-    this.folderIdCache = /* @__PURE__ */ new Map();
   }
   async upload(filePath, filename, mimeType) {
     if (!this.config.accessToken || !this.config.refreshToken) {
@@ -1401,7 +1400,7 @@ Content-Transfer-Encoding: base64\r
     this.config.accessToken = "";
     this.config.refreshToken = "";
     this.config.tokenExpiresAt = 0;
-    this.folderIdCache.clear();
+    _GoogleDriveProvider.folders.delete(this.config);
   }
   async authorize() {
     if (!import_obsidian3.Platform.isDesktop) {
@@ -1546,49 +1545,61 @@ Content-Transfer-Encoding: base64\r
   }
   // ── Drive folder management ─────────────────────────
   async ensureFolder(folderPath) {
-    const parts = folderPath.split("/").filter((p) => p.length > 0);
+    let cache = _GoogleDriveProvider.folders.get(this.config);
+    if (!cache || cache.account !== this.config.refreshToken) {
+      cache = { account: this.config.refreshToken, paths: /* @__PURE__ */ new Map() };
+      _GoogleDriveProvider.folders.set(this.config, cache);
+    }
     let parentId = "root";
-    let cumulativePath = "";
-    for (const folderName of parts) {
-      cumulativePath += "/" + folderName;
-      const cached = this.folderIdCache.get(cumulativePath);
-      if (cached) {
-        parentId = cached;
-        continue;
+    let path = "";
+    for (const name of folderPath.split("/").filter(Boolean)) {
+      path += "/" + name;
+      const parent = parentId;
+      let folder = cache.paths.get(path);
+      if (!folder) {
+        folder = this.findFolder(name, parent).then((id) => id != null ? id : this.createFolder(name, parent));
+        cache.paths.set(path, folder);
       }
-      const existingId = await this.findFolder(folderName, parentId);
-      if (existingId) {
-        parentId = existingId;
-      } else {
-        parentId = await this.createFolder(folderName, parentId);
+      try {
+        parentId = await folder;
+      } catch (error) {
+        if (cache.paths.get(path) === folder) cache.paths.delete(path);
+        throw error;
       }
-      this.folderIdCache.set(cumulativePath, parentId);
     }
     return parentId;
   }
   async findFolder(name, parentId) {
     var _a;
-    try {
-      const accessToken = await this.ensureValidToken();
-      const escapedName = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-      const query = `name='${escapedName}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    const accessToken = await this.ensureValidToken();
+    const escapedName = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const query = `name='${escapedName}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    const params = new URLSearchParams({ q: query, fields: "nextPageToken,incompleteSearch,files(id)" });
+    const seen = /* @__PURE__ */ new Set();
+    while (true) {
       const response = await (0, import_obsidian3.requestUrl)({
-        url: `${_GoogleDriveProvider.API_URL}/files?q=${encodeURIComponent(query)}&fields=files(id)`,
+        url: `${_GoogleDriveProvider.API_URL}/files?${params}`,
         method: "GET",
         headers: { "Authorization": `Bearer ${accessToken}` }
       });
-      if (response.status === 200) {
-        const data = response.json;
-        if (((_a = data.files) == null ? void 0 : _a.length) > 0 && data.files[0].id) {
-          return data.files[0].id;
-        }
+      const data = response.json;
+      if (response.status !== 200 || !Array.isArray(data == null ? void 0 : data.files) || data.incompleteSearch) {
+        throw new Error("Drive folder search failed or was incomplete.");
       }
-      return null;
-    } catch (e) {
-      return null;
+      if (data.files.length) {
+        const id = (_a = data.files[0]) == null ? void 0 : _a.id;
+        if (typeof id !== "string" || !id.trim()) throw new Error("Missing Drive folder ID.");
+        return id;
+      }
+      const token = data.nextPageToken;
+      if (token == null) return null;
+      if (typeof token !== "string" || !token || seen.has(token)) throw new Error("Invalid Drive page token.");
+      seen.add(token);
+      params.set("pageToken", token);
     }
   }
   async createFolder(name, parentId) {
+    var _a;
     const accessToken = await this.ensureValidToken();
     const response = await (0, import_obsidian3.requestUrl)({
       url: `${_GoogleDriveProvider.API_URL}/files`,
@@ -1603,7 +1614,7 @@ Content-Transfer-Encoding: base64\r
         parents: [parentId]
       })
     });
-    if (response.status !== 200) {
+    if (response.status !== 200 || typeof ((_a = response.json) == null ? void 0 : _a.id) !== "string" || !response.json.id.trim()) {
       throw new Error(`Folder creation failed: ${response.status}`);
     }
     return response.json.id;
@@ -1679,6 +1690,8 @@ _GoogleDriveProvider.SCOPES = [
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email"
 ];
+// Commands create separate providers for the same settings object.
+_GoogleDriveProvider.folders = /* @__PURE__ */ new WeakMap();
 var GoogleDriveProvider = _GoogleDriveProvider;
 function createCloudProvider(config) {
   switch (config.type) {
@@ -2242,6 +2255,7 @@ var CMDSPACEEagleSettingTab = class extends import_obsidian4.PluginSettingTab {
 var CMDSPACELinkEagle = class extends import_obsidian5.Plugin {
   constructor() {
     super(...arguments);
+    this.uploadingAll = false;
     this.lastModifiedFile = null;
   }
   async onload() {
@@ -3664,6 +3678,18 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |
     }
   }
   async uploadAllImagesToCloud() {
+    if (this.uploadingAll) {
+      new import_obsidian5.Notice("Image upload already in progress.");
+      return;
+    }
+    this.uploadingAll = true;
+    try {
+      await this.uploadNoteImages();
+    } finally {
+      this.uploadingAll = false;
+    }
+  }
+  async uploadNoteImages() {
     const provider = this.getActiveCloudProvider();
     if (!provider) {
       new import_obsidian5.Notice("No cloud provider configured. Check settings.");

@@ -497,7 +497,11 @@ export class GoogleDriveProvider implements CloudProvider {
 
 	private server: http.Server | null = null;
 	private timeoutId: ReturnType<typeof setTimeout> | null = null;
-	private folderIdCache = new Map<string, string>();
+	// Commands create separate providers for the same settings object.
+	private static readonly folders = new WeakMap<GoogleDriveProviderConfig, {
+		account: string;
+		paths: Map<string, Promise<string>>;
+	}>();
 
 	constructor(
 		private config: GoogleDriveProviderConfig,
@@ -624,7 +628,7 @@ export class GoogleDriveProvider implements CloudProvider {
 		this.config.accessToken = '';
 		this.config.refreshToken = '';
 		this.config.tokenExpiresAt = 0;
-		this.folderIdCache.clear();
+		GoogleDriveProvider.folders.delete(this.config);
 	}
 
 	async authorize(): Promise<{ accessToken: string; refreshToken: string; expiresAt: number }> {
@@ -793,53 +797,57 @@ export class GoogleDriveProvider implements CloudProvider {
 	// ── Drive folder management ─────────────────────────
 
 	private async ensureFolder(folderPath: string): Promise<string> {
-		const parts = folderPath.split('/').filter(p => p.length > 0);
-		let parentId = 'root';
-		let cumulativePath = '';
-
-		for (const folderName of parts) {
-			cumulativePath += '/' + folderName;
-
-			const cached = this.folderIdCache.get(cumulativePath);
-			if (cached) {
-				parentId = cached;
-				continue;
-			}
-
-			const existingId = await this.findFolder(folderName, parentId);
-			if (existingId) {
-				parentId = existingId;
-			} else {
-				parentId = await this.createFolder(folderName, parentId);
-			}
-
-			this.folderIdCache.set(cumulativePath, parentId);
+		let cache = GoogleDriveProvider.folders.get(this.config);
+		if (!cache || cache.account !== this.config.refreshToken) {
+			cache = { account: this.config.refreshToken, paths: new Map() };
+			GoogleDriveProvider.folders.set(this.config, cache);
 		}
-
+		let parentId = 'root';
+		let path = '';
+		for (const name of folderPath.split('/').filter(Boolean)) {
+			path += '/' + name;
+			const parent = parentId;
+			let folder = cache.paths.get(path);
+			if (!folder) {
+				folder = this.findFolder(name, parent).then(id => id ?? this.createFolder(name, parent));
+				cache.paths.set(path, folder);
+			}
+			try {
+				parentId = await folder;
+			} catch (error) {
+				if (cache.paths.get(path) === folder) cache.paths.delete(path);
+				throw error;
+			}
+		}
 		return parentId;
 	}
 
 	private async findFolder(name: string, parentId: string): Promise<string | null> {
-		try {
-			const accessToken = await this.ensureValidToken();
-			const escapedName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-			const query = `name='${escapedName}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-
+		const accessToken = await this.ensureValidToken();
+		const escapedName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+		const query = `name='${escapedName}' and '${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+		const params = new URLSearchParams({ q: query, fields: 'nextPageToken,incompleteSearch,files(id)' });
+		const seen = new Set<string>();
+		while (true) {
 			const response = await requestUrl({
-				url: `${GoogleDriveProvider.API_URL}/files?q=${encodeURIComponent(query)}&fields=files(id)`,
+				url: `${GoogleDriveProvider.API_URL}/files?${params}`,
 				method: 'GET',
-				headers: { 'Authorization': `Bearer ${accessToken}` }
+				headers: { 'Authorization': `Bearer ${accessToken}` },
 			});
-
-			if (response.status === 200) {
-				const data = response.json;
-				if (data.files?.length > 0 && data.files[0].id) {
-					return data.files[0].id;
-				}
+			const data = response.json;
+			if (response.status !== 200 || !Array.isArray(data?.files) || data.incompleteSearch) {
+				throw new Error('Drive folder search failed or was incomplete.');
 			}
-			return null;
-		} catch {
-			return null;
+			if (data.files.length) {
+				const id = data.files[0]?.id;
+				if (typeof id !== 'string' || !id.trim()) throw new Error('Missing Drive folder ID.');
+				return id;
+			}
+			const token = data.nextPageToken;
+			if (token == null) return null;
+			if (typeof token !== 'string' || !token || seen.has(token)) throw new Error('Invalid Drive page token.');
+			seen.add(token);
+			params.set('pageToken', token);
 		}
 	}
 
@@ -860,7 +868,7 @@ export class GoogleDriveProvider implements CloudProvider {
 			})
 		});
 
-		if (response.status !== 200) {
+		if (response.status !== 200 || typeof response.json?.id !== 'string' || !response.json.id.trim()) {
 			throw new Error(`Folder creation failed: ${response.status}`);
 		}
 

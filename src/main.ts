@@ -33,6 +33,7 @@ import { GoogleDriveProviderConfig } from './types';
 export default class CMDSPACELinkEagle extends Plugin {
 	settings: CMDSPACEEagleSettings;
 	api: EagleApiService;
+	private uploadingAll = false;
 	private lastModifiedFile: string | null = null;
 
 	async onload(): Promise<void> {
@@ -1786,6 +1787,19 @@ ${item.annotation ? `> | **Annotation** | ${item.annotation} |\n` : ''}${linkSec
 	}
 
 	private async uploadAllImagesToCloud(): Promise<void> {
+		if (this.uploadingAll) {
+			new Notice('Image upload already in progress.');
+			return;
+		}
+		this.uploadingAll = true;
+		try {
+			await this.uploadNoteImages();
+		} finally {
+			this.uploadingAll = false;
+		}
+	}
+
+	private async uploadNoteImages(): Promise<void> {
 		const provider = this.getActiveCloudProvider();
 		if (!provider) {
 			new Notice('No cloud provider configured. Check settings.');
