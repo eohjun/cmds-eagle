@@ -17,13 +17,28 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22.22.3"
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build plugin
-        run: npm run build
+      - name: Rebuild and verify the tagged plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const manifest = require('./manifest.json')
+          const { version } = require('./package.json')
+          assert.equal(process.env.GITHUB_REF_NAME.replace(/^v/, ''), version)
+          assert.equal(manifest.version, version)
+          assert.equal(require('./versions.json')[version], manifest.minAppVersion)
+          NODE
+          npm ci --ignore-scripts
+          mv main.js "$RUNNER_TEMP/committed-main.js"
+          npm run build
+          for file in main.js manifest.json styles.css; do test -s "$file"; done
+          cmp "$RUNNER_TEMP/committed-main.js" main.js
+          node --check main.js
+          node regression.mjs
+          git diff --exit-code HEAD -- main.js manifest.json styles.css
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -33,4 +48,4 @@ jobs:
             manifest.json
             styles.css
           generate_release_notes: true
-          fail_on_missing: false
+          fail_on_unmatched_files: true

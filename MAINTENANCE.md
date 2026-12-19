@@ -22,3 +22,17 @@ Direct versions are pinned. TypeScript 6.0.3 matches typescript-eslint 8.76.0
 The existing noImplicitAny and strictNullChecks checks remain enabled.
 The build targets CommonJS ES2018 with Obsidian and Electron external.
 No live host, credentials, external service, installation or release was tested.
+
+## BRAT patch 1.7.3
+
+2026-12-19. Synchronized the manifest, package and minimum app mapping.
+Reinstalled the checkout from the lock with lifecycle scripts disabled.
+Verified direct pins, type checking, lint, production build and offline
+regressions. Root main.js matches the reviewed bundle byte for byte.
+Checked the non-empty stylesheet and manifest and loaded settings with
+a synthetic Obsidian host. GitHub publication is a separate step.
+
+The tag workflow checks the tag with or without a leading v, rebuilds
+without the tracked bundle present and compares bytes before publishing.
+Local negative controls rejected an incorrect tag and a stale bundle.
+Only one publisher should upload assets for the tag.
